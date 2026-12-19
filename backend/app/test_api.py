@@ -347,3 +347,87 @@ class SmartRideAPITests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+if __name__ == "__main__":
+
+    def test_create_next_ride_offer(self):
+        # 1. Create driver
+        response = self.client.post(
+            "/drivers",
+            json={
+                "name": "Offer Test Driver",
+                "latitude": 18.5204,
+                "longitude": 73.8567
+            }
+        )
+        self.assertEqual(response.status_code, 200)
+        driver_id = response.json()["id"]
+
+        # 2. Create current ride
+        response = self.client.post(
+            "/rides",
+            json={
+                "passenger_name": "Current Passenger",
+                "pickup_latitude": 18.5210,
+                "pickup_longitude": 73.8570,
+                "destination_latitude": 18.5300,
+                "destination_longitude": 73.8700,
+                "fare": 150
+            }
+        )
+        self.assertEqual(response.status_code, 200)
+        current_ride_id = response.json()["id"]
+
+        # 3. Create next ride
+        response = self.client.post(
+            "/rides",
+            json={
+                "passenger_name": "Next Passenger",
+                "pickup_latitude": 18.5310,
+                "pickup_longitude": 73.8710,
+                "destination_latitude": 18.5400,
+                "destination_longitude": 73.8800,
+                "fare": 200
+            }
+        )
+        self.assertEqual(response.status_code, 200)
+        next_ride_id = response.json()["id"]
+
+        # 4. Accept current ride
+        response = self.client.post(
+            f"/drivers/{driver_id}/accept/{current_ride_id}"
+        )
+        self.assertEqual(response.status_code, 200)
+
+        # 5. Start current ride
+        response = self.client.post(
+            f"/drivers/{driver_id}/start/{current_ride_id}"
+        )
+        self.assertEqual(response.status_code, 200)
+
+        # 6. Mark near completion
+        response = self.client.post(
+            f"/drivers/{driver_id}/near-completion"
+        )
+        self.assertEqual(response.status_code, 200)
+
+        # 7. Create next ride offer
+        response = self.client.post(
+            f"/drivers/{driver_id}/create-offer"
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        offer = response.json()["offer"]
+
+        self.assertIsNotNone(offer)
+        self.assertEqual(offer["driver_id"], driver_id)
+        self.assertEqual(offer["ride_id"], next_ride_id)
+        self.assertEqual(offer["status"], "PENDING")
+
+        # 8. Verify duplicate pending offer is rejected
+        response = self.client.post(
+            f"/drivers/{driver_id}/create-offer"
+        )
+
+        self.assertEqual(response.status_code, 409)
